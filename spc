@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# macos-spotlight-dev-exclude
+# SpotlightCut (spc)
 # 一键诊断并批量将开发目录、AI Agent 工作区与包管理缓存加入 macOS Spotlight 隐私排除列表
 # 保留 Desktop / Documents / Downloads 日常文档与系统应用，不影响 Alfred / Raycast 正常搜索
 set -euo pipefail
 
 VERSION="1.0.0"
-PLIST_PATH="${SPOTLIGHT_PLIST_PATH:-/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist}"
-BACKUP_DIR="${SPOTLIGHT_BACKUP_DIR:-/tmp}"
+PLIST_PATH="${SPC_PLIST_PATH:-/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist}"
+BACKUP_DIR="${SPC_BACKUP_DIR:-/tmp}"
 
 # 默认行为开关
 INCLUDE_HOME_HIDDEN=1
@@ -44,29 +44,29 @@ resolve_target_home() {
 }
 
 TARGET_HOME="$(resolve_target_home)"
-DEFAULT_CONFIG_FILE="$TARGET_HOME/.config/spotlight-dev-exclude/config.conf"
+DEFAULT_CONFIG_FILE="$TARGET_HOME/.config/spotlightcut/config.conf"
 
 usage() {
   cat <<EOF
-macos-spotlight-dev-exclude v${VERSION}
+SpotlightCut (spc) v${VERSION}
 为 macOS 开发者与多开 AI Agent 用户优化 Spotlight 索引，降低 mds_stores CPU 占用并保留 Alfred / Raycast 日常文件搜索。
 
 用法:
-  spotlight-dev-exclude <命令> [选项]
+  spc <命令> [选项]
 
-命令:
-  --audit                       诊断当前 Spotlight 进程耗时与被索引的代码/Agent 目录（无需 sudo）
-  --dry-run                     预览将要排除的目录列表，不修改系统配置（无需 sudo）
-  --apply                       备份原配置、批量写入 Spotlight 排除列表并重载 mds（需 sudo）
-  --list                        查看当前已生效的 Spotlight 隐私排除列表（需 sudo）
-  --verify                      抽检常见大户与开发目录的 Spotlight 索引数量（无需 sudo）
-  --restore [备份文件路径]       从最近一次（或指定）备份恢复原配置（需 sudo）
+命令（同时兼容 --<命令> 写法）:
+  audit                         诊断当前 Spotlight 进程耗时与被索引的代码/Agent 目录（无需 sudo）
+  dry-run                       预览将要排除的目录列表，不修改系统配置（无需 sudo）
+  apply                         备份原配置、批量写入 Spotlight 排除列表并重载 mds（需 sudo）
+  list                          查看当前已生效的 Spotlight 隐私排除列表（需 sudo）
+  verify                        抽检常见大户与开发目录的 Spotlight 索引数量（无需 sudo）
+  restore [备份文件路径]         从最近一次（或指定）备份恢复原配置（需 sudo）
   -h, --help                    显示此帮助信息
   -v, --version                 显示版本号
 
 选项:
   --home <路径>                 指定目标用户主目录（默认自动识别当前真实用户：${TARGET_HOME}）
-  --config <文件路径>           指定配置文件路径（默认：~/.config/spotlight-dev-exclude/config.conf）
+  --config <文件路径>           指定配置文件路径（默认：~/.config/spotlightcut/config.conf）
   --extra <路径>                追加需要排除的自定义目录（可重复指定）
   --keep <路径>                 白名单：强制保留某个目录不被排除（可重复指定）
   --no-home-hidden              不自动排除 ~/.* 隐藏目录
@@ -77,16 +77,16 @@ macos-spotlight-dev-exclude v${VERSION}
 
 示例:
   # 1. 先诊断本机 Spotlight 是否正在狂扫代码和 Agent 缓存
-  ./spotlight-dev-exclude --audit
+  spc audit
 
   # 2. 预览将要排除的目录（不会修改系统）
-  ./spotlight-dev-exclude --dry-run
+  spc dry-run
 
   # 3. 正式应用（自动备份、幂等去重、精简冗余子路径）
-  sudo ./spotlight-dev-exclude --apply
+  sudo spc apply
 
   # 4. 等待十几秒后抽检是否已清零
-  ./spotlight-dev-exclude --verify
+  spc verify
 EOF
 }
 
@@ -293,7 +293,7 @@ check_access() {
     echo "请按以下步骤授权后重试：" >&2
     echo "  1. 打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」" >&2
     echo "  2. 开启你当前使用的终端 App（如 终端 / iTerm2 / Warp / Ghostty 等）" >&2
-    echo "  3. 完全退出并重新打开终端后再次运行：sudo $0 --apply" >&2
+    echo "  3. 完全退出并重新打开终端后再次运行：sudo spc apply" >&2
     exit 2
   fi
 }
@@ -367,14 +367,30 @@ run_verify() {
   fi
 }
 
-# 解析命令行参数
+# 解析命令行参数（同时支持 spc audit 与 spc --audit）
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --audit|--dry-run|--apply|--list|--verify)
-      ACTION="$1"
+    audit|--audit)
+      ACTION="--audit"
       shift
       ;;
-    --restore)
+    dry-run|--dry-run)
+      ACTION="--dry-run"
+      shift
+      ;;
+    apply|--apply)
+      ACTION="--apply"
+      shift
+      ;;
+    list|--list)
+      ACTION="--list"
+      shift
+      ;;
+    verify|--verify)
+      ACTION="--verify"
+      shift
+      ;;
+    restore|--restore)
       ACTION="--restore"
       if [[ $# -ge 2 && "$2" != -* ]]; then
         RESTORE_FILE="$2"
@@ -385,7 +401,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --home)
       TARGET_HOME="$(normalize_path "$2")"
-      DEFAULT_CONFIG_FILE="$TARGET_HOME/.config/spotlight-dev-exclude/config.conf"
+      DEFAULT_CONFIG_FILE="$TARGET_HOME/.config/spotlightcut/config.conf"
       shift 2
       ;;
     --config)
@@ -429,7 +445,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     -v|--version)
-      echo "macos-spotlight-dev-exclude v${VERSION}"
+      echo "SpotlightCut (spc) v${VERSION}"
       exit 0
       ;;
     *)
@@ -562,7 +578,7 @@ PY
     fi
     echo ""
     echo "完成！请关闭并重新打开「系统设置 → 聚焦 → 搜索隐私」查看，稍等十几秒后可运行："
-    echo "  $0 --verify"
+    echo "  spc verify"
     ;;
 
   --restore)

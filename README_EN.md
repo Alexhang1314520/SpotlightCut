@@ -1,4 +1,4 @@
-# macos-spotlight-dev-exclude
+# SpotlightCut (`spc`)
 
 English | [简体中文](README.md)
 
@@ -10,26 +10,27 @@ When running multiple AI coding agents (**Claude Code, Codex, Antigravity, DeepS
 
 - Excluding your entire home directory `~` breaks local File Search in **Alfred** and **Raycast**.
 - Renaming existing folders with `.noindex` breaks absolute paths, IDE workspaces, and MCP/Skills configs.
-- `macos-spotlight-dev-exclude` surgically excludes dev caches, hidden agent directories, `~/Library/Application Support` & caches, and detected code repos while preserving your personal folders (`Desktop`, `Documents`, `Downloads`, `Applications`, `Pictures`, etc.).
+- **SpotlightCut (`spc`)** surgically excludes dev caches, hidden agent directories, `~/Library/Application Support` & caches, and detected code repos while preserving your personal folders (`Desktop`, `Documents`, `Downloads`, `Applications`, `Pictures`, etc.).
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/Alexhang1314520/macos-spotlight-dev-exclude.git
-cd macos-spotlight-dev-exclude
-chmod +x spotlight-dev-exclude
+git clone https://github.com/Alexhang1314520/SpotlightCut.git
+cd SpotlightCut
+chmod +x spc
+sudo ln -sf "$(pwd)/spc" /usr/local/bin/spc
 
 # 1. Audit Spotlight CPU time & top indexed dev/agent folders (no sudo needed)
-./spotlight-dev-exclude --audit
+spc audit
 
 # 2. Preview directories that will be excluded (dry run, no changes)
-./spotlight-dev-exclude --dry-run
+spc dry-run
 
 # 3. Backup plist, apply exclusions idempotently, and reload mds
-sudo ./spotlight-dev-exclude --apply
+sudo spc apply
 
 # 4. Wait ~15s and verify indexed counts drop to 0
-./spotlight-dev-exclude --verify
+spc verify
 ```
 
 ## Key Features
@@ -38,14 +39,14 @@ sudo ./spotlight-dev-exclude --apply
 - **Dynamic Hidden Agent & Cache Discovery**: Automatically covers all `~/.*` hidden folders (skipping `.Trash`).
 - **Desktop Agent Coverage**: Excludes `~/Library/Application Support`, `Caches`, `Developer`, `pnpm`, `Python`, `Logs` while keeping Apple `Mail`, `Group Containers`, and iCloud `Mobile Documents`.
 - **Smart Repo Detection**: Detects code projects (`.git`, `package.json`, `node_modules`, `pyproject.toml`, `go.mod`, `Cargo.toml`, etc.) without touching personal document folders.
-- **Safe & Reversible**: Native Python `plistlib` editing (Unicode/space safe, preserves XML/Binary format), automatic timestamped backups, redundant child-path pruning, and one-command `--restore`.
+- **Safe & Reversible**: Native Python `plistlib` editing (Unicode/space safe, preserves XML/Binary format), automatic timestamped backups, redundant child-path pruning, and one-command `sudo spc restore`.
 
 ## Full Disk Access Note
 
 If macOS denies access to `/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist`:
 1. Open **System Settings → Privacy & Security → Full Disk Access**.
 2. Enable your terminal app (Terminal / iTerm2 / Warp / Ghostty).
-3. Fully quit (`Cmd + Q`) and reopen the terminal, then re-run `sudo ./spotlight-dev-exclude --apply`.
+3. Fully quit (`Cmd + Q`) and reopen the terminal, then re-run `sudo spc apply`.
 
 ## Tests
 

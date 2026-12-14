@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""测试 spotlight-dev-exclude 的目录扫描、plist 读写、幂等去重、中文/空格路径和父目录精简逻辑。"""
+"""测试 SpotlightCut (spc) 的目录扫描、plist 读写、幂等去重、中文/空格路径和父目录精简逻辑。"""
 
 import os
 import plistlib
@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT_PATH = Path(__file__).resolve().parent.parent / "spotlight-dev-exclude"
+SCRIPT_PATH = Path(__file__).resolve().parent.parent / "spc"
 
 
-class TestSpotlightDevExclude(unittest.TestCase):
+class TestSpotlightCut(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
         self.root = Path(self.tmpdir.name)
@@ -67,8 +67,8 @@ class TestSpotlightDevExclude(unittest.TestCase):
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess:
         env = os.environ.copy()
-        env["SPOTLIGHT_PLIST_PATH"] = str(self.plist_path)
-        env["SPOTLIGHT_BACKUP_DIR"] = str(self.backup_dir)
+        env["SPC_PLIST_PATH"] = str(self.plist_path)
+        env["SPC_BACKUP_DIR"] = str(self.backup_dir)
         return subprocess.run(
             [str(SCRIPT_PATH), "--home", str(self.fake_home), "--skip-mds-reload", *args],
             env=env,
@@ -78,7 +78,7 @@ class TestSpotlightDevExclude(unittest.TestCase):
         )
 
     def test_dry_run_detects_dev_and_preserves_personal(self) -> None:
-        res = self.run_cli("--dry-run")
+        res = self.run_cli("dry-run")
         out = res.stdout
 
         # 应排除的目录
@@ -112,8 +112,8 @@ class TestSpotlightDevExclude(unittest.TestCase):
             self.assertNotIn(kept, lines)
 
     def test_apply_idempotent_prune_and_restore(self) -> None:
-        # 第一次应用：应新增条目，并精简掉已被 Application Support 覆盖的 Claude 子项
-        res1 = self.run_cli("--apply")
+        # 第一次应用（使用无横杠子命令）：应新增条目，并精简掉已被 Application Support 覆盖的 Claude 子项
+        res1 = self.run_cli("apply")
         self.assertIn("精简冗余子项 1 项", res1.stdout)
 
         with open(self.plist_path, "rb") as f:
@@ -124,18 +124,18 @@ class TestSpotlightDevExclude(unittest.TestCase):
         self.assertNotIn(str(self.fake_home / "Library/Application Support/Claude"), exclusions)
         self.assertIn(str(self.fake_home / "中文项目"), exclusions)
 
-        # 第二次应用：应完全幂等（新增 0，精简 0）
+        # 第二次应用（同时验证 --apply 兼容写法）：应完全幂等（新增 0，精简 0）
         res2 = self.run_cli("--apply")
         self.assertIn("新增排除 0 项，精简冗余子项 0 项", res2.stdout)
 
         # 验证 --keep 白名单生效
-        res_keep = self.run_cli("--dry-run", "--keep", str(self.fake_home / "MyApp"))
+        res_keep = self.run_cli("dry-run", "--keep", str(self.fake_home / "MyApp"))
         self.assertNotIn(str(self.fake_home / "MyApp"), res_keep.stdout.splitlines())
 
-        # 验证 --restore 回滚功能（回滚到第一次应用前最初的备份）
+        # 验证 restore 回滚功能（回滚到第一次应用前最初的备份）
         backups = sorted(self.backup_dir.glob("VolumeConfiguration.plist.bak.*"))
         self.assertGreaterEqual(len(backups), 1)
-        self.run_cli("--restore", str(backups[0]))
+        self.run_cli("restore", str(backups[0]))
         with open(self.plist_path, "rb") as f:
             restored = plistlib.load(f)
         self.assertEqual(
