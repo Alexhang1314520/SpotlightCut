@@ -14,12 +14,23 @@ When running multiple AI coding agents (**Claude Code, Codex, Antigravity, DeepS
 
 ## Quick Start
 
-```bash
-git clone https://github.com/Alexhang1314520/SpotlightCut.git
-cd SpotlightCut
-chmod +x spc
-sudo ln -sf "$(pwd)/spc" /usr/local/bin/spc
+### Install `spc`
 
+**Homebrew (Recommended):**
+
+```bash
+brew install Alexhang1314520/tap/spotlightcut
+```
+
+**One-line `curl` installer:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Alexhang1314520/SpotlightCut/main/install.sh | sh
+```
+
+**Usage:**
+
+```bash
 # 1. Audit Spotlight CPU time & top indexed dev/agent folders (no sudo needed)
 spc audit
 

@@ -37,7 +37,21 @@
 
 ## 快速开始
 
-### 1. 安装 `spc`
+### 1. 一键安装 `spc`
+
+#### 方式一：Homebrew（推荐）
+
+```bash
+brew install Alexhang1314520/tap/spotlightcut
+```
+
+#### 方式二：一键脚本（`curl`）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Alexhang1314520/SpotlightCut/main/install.sh | sh
+```
+
+#### 方式三：源码安装
 
 ```bash
 git clone https://github.com/Alexhang1314520/SpotlightCut.git
@@ -45,8 +59,6 @@ cd SpotlightCut
 chmod +x spc
 sudo ln -sf "$(pwd)/spc" /usr/local/bin/spc
 ```
-
-> 也可以不安装全局软链，直接在项目目录运行 `./spc`。
 
 ### 2. 先诊断看看你中招没（无需 `sudo`）
 
